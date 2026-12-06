@@ -25,6 +25,7 @@
 
 from datetime import datetime
 import os
+import glob
 from openai import OpenAI
 from PyPDF2 import PdfReader
 
@@ -138,25 +139,36 @@ def extract_info(content):
 def main():
     """
     主函数 - 程序执行入口
-    
-    执行完整的PDF分析流程：
-    1. 构建当日人民日报PDF文件名
-    2. 读取PDF文本内容
-    3. 使用AI进行智能分析
-    4. 保存分析结果到Markdown文件
     """
     try:
-        # 构建当日人民日报PDF文件名 (格式: rmrb_YYYY-MM-DD.pdf)
-        rmrb_pdf_file = f"rmrb_{date_str}.pdf"
-        print(f"正在读取PDF文件: {rmrb_pdf_file}")
+        # 构建当天的文件夹路径
+        pdf_dir = f"temp_pdfs_{date_str}"
         
-        # 提取PDF文本内容
-        content = read_pdf(rmrb_pdf_file)
-        print(f"PDF文本提取完成，内容长度: {len(content)} 字符")
+        if not os.path.exists(pdf_dir):
+            print(f"错误: 找不到文件夹 '{pdf_dir}'")
+            return
+
+        # 获取文件夹下所有 PDF 文件并排序，确保阅读顺序为 01-08
+        pdf_files = glob.glob(os.path.join(pdf_dir, "*.pdf"))
+        pdf_files.sort()
+        
+        if not pdf_files:
+            print(f"错误: 文件夹 '{pdf_dir}' 中没有找到PDF文件")
+            return
+
+        print(f"找到 {len(pdf_files)} 个版面的PDF文件，开始提取文本...")
+        
+        # 提取所有版面的文本并拼接
+        full_content = ""
+        for pdf_file in pdf_files:
+            print(f"正在读取: {os.path.basename(pdf_file)}")
+            full_content += read_pdf(pdf_file) + "\n\n"
+            
+        print(f"PDF文本提取完成，总内容长度: {len(full_content)} 字符")
         
         # 使用AI进行智能分析
         print("\n开始AI分析...")
-        markdown_note = extract_info(content)
+        markdown_note = extract_info(full_content)
         print("\nAI分析完成")
         
         # 重新获取日期字符串（确保文件名日期准确）
@@ -168,10 +180,6 @@ def main():
             print(markdown_note, file=file)
             
         print(f"\n分析结果已保存到: {output_filename}")
-        
-    except FileNotFoundError:
-        print(f"错误: 找不到文件 '{rmrb_pdf_file}'")
-        print("请确保当日的人民日报PDF文件存在且命名格式正确")
         
     except Exception as e:
         print(f"处理过程中发生错误: {str(e)}")
