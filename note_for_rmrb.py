@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-人民日报PDF智能分析工具 - 文学金句提取专版
+人民日报PDF智能分析工具 - 人生与文学摘抄专版
 """
 
 from datetime import datetime
@@ -22,46 +22,47 @@ def read_pdf(pdf_path):
 
 def extract_info(content):
     """
-    使用大语言模型对文本内容进行智能分析 (智谱 GLM-4-Flash)
+    使用大语言模型提取励志语录和文学句子
     """
-    # 初始化OpenAI客户端（使用智谱接口）
+    # 初始化OpenAI客户端（智谱接口）
     client = OpenAI(
         api_key=os.environ.get("ZHIPU_API_KEY"),
         base_url="https://open.bigmodel.cn/api/paas/v4/",
     )
 
-    # 核心技巧：跳过前面的新闻，直接截取最后 30000 字（副刊、文化版通常在后半部分）
-    if len(content) > 30000:
-        analyze_content = content[-30000:]
-    else:
-        analyze_content = content
-
-    # 创建聊天完成请求 (已优化提示词，专注提取金句)
+    # 核心：直接全文喂给 AI，并在 System 中强指令过滤新闻
     chat_completion = client.chat.completions.create(
         model="glm-4-flash",
         messages=[
             {
                 "role": "system",
                 "content": (
-                    "你是一个资深的文学编辑。以下内容是从《人民日报》后半部分提取的文本（包含副刊、文化、评论版面）。\n"
-                    "请你在这些文本中，专门寻找并提取极具文学性和学习价值的内容，要求**精炼、准确、绝对不要废话和重复**。请按以下格式输出：\n\n"
-                    "### 🌟 今日金句\n"
-                    "- 摘录富有哲理、文采斐然的原话。\n"
-                    "- 注明大概出处（如某篇文章的标题）。\n\n"
-                    "### 📚 典故与古语\n"
-                    "- 提炼文中引用的古诗词、历史典故，并做简短解释。\n\n"
-                    "### ✨ 高级词汇\n"
-                    "- 列出文中极具表现力的好词、新词。\n\n"
-                    "注意：如果实在没有金句或典故，就如实写“今日版面暂无”，绝不要编造。"
+                    "你是一位资深的文学编辑和语文老师。你收到了一份《人民日报》的文本。\n"
+                    "这份报纸里有很多枯燥的新闻会议，**请务必忽略它们**！\n"
+                    "你需要像淘金一样，只去文中寻找以下两类内容：\n\n"
+                    "1. **人生励志语录**：能够振奋人心、给人力量、蕴含人生哲理的句子。\n"
+                    "2. **高质量文学句子**：文笔优美、有画面感、有诗意的句子，或者引用的古诗词。\n\n"
+                    "**要求**：\n"
+                    "- 直接摘录原话，不要做长篇大论的解释。\n"
+                    "- 绝对不要出现“重大事件”、“评论员文章”等新闻词汇。\n"
+                    "- 如果遇到重复的内容，只保留一句。\n"
+                    "- 按以下 Markdown 格式输出：\n\n"
+                    "### 💡 人生励志语录\n"
+                    "- 句子1\n"
+                    "- 句子2\n\n"
+                    "### ✍️ 高质量文学句子\n"
+                    "- 句子1\n"
+                    "- 句子2\n\n"
+                    "如果确实没有，就写“今日暂无”。"
                 ),
             },
-            {"role": "user", "content": analyze_content},
+            {"role": "user", "content": content},
         ],
         stream=True,
-        max_tokens=2500,              # 输出字数限制
-        temperature=0.4,              # 稍微提高一点温度，让提取的词汇更有文采
+        max_tokens=2500,              
+        temperature=0.5,              # 稍微调高，让提取的句子更有美感
         top_p=0.8,                    
-        frequency_penalty=1.0,        # 强制防复读
+        frequency_penalty=1.0,        # 强力防复读
         presence_penalty=0.5          
     )
 
@@ -97,13 +98,14 @@ def main():
         print(f"PDF文本提取完成，内容总长度: {len(content)} 字符")
         
         # 使用AI进行智能分析
-        print("\n开始AI提取文学金句...")
+        print("\n开始AI提取人生励志与文学句子...")
         markdown_note = extract_info(content)
         print("\nAI分析完成")
         
         # 重新获取日期字符串（确保文件名日期准确）
         current_date = datetime.now().strftime("%Y-%m-%d")
-        output_filename = f"人民日报_金句_{current_date}.md" # 顺便修改了文件名，方便辨识
+        # 改一个文艺一点的文件名
+        output_filename = f"人民日报_金句摘抄_{current_date}.md"
         
         # 保存分析结果到Markdown文件
         with open(output_filename, "w", encoding="utf-8") as file:
