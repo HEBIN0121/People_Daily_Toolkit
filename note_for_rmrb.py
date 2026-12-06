@@ -24,6 +24,7 @@
 """
 
 from datetime import datetime
+import os
 from openai import OpenAI
 from PyPDF2 import PdfReader
 
@@ -77,19 +78,20 @@ def extract_info(content):
     """
     # 初始化OpenAI客户端
     # 注意：API密钥应从环境变量或配置文件获取，避免硬编码
+    # 初始化OpenAI客户端（使用智谱接口）
     client = OpenAI(
-        # API密钥配置 - 生产环境中应使用环境变量
-        api_key="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-        # 百度AI Studio大模型API服务地址
-        base_url="https://aistudio.baidu.com/llm/lmapi/v3",
+        # 从 GitHub Actions 的环境变量中安全读取 Key
+        api_key=os.environ.get("ZHIPU_API_KEY"),
+        # 智谱的 OpenAI 兼容接口地址
+        base_url="https://open.bigmodel.cn/api/paas/v4/",
     )
 
     # 创建聊天完成请求
     chat_completion = client.chat.completions.create(
-        # 使用ernie-4.5-turbo-vl模型进行多模态分析
-        model="ernie-4.5-turbo-vl",
+        # 使用免费的 glm-4-flash 模型
+        model="glm-4-flash",
         
-        # 构建对话消息
+        # 构建对话消息 (保持不变)
         messages=[
             {
                 "role": "system",
@@ -108,14 +110,9 @@ def extract_info(content):
         # 启用流式输出，实时显示结果
         stream=True,
         
-        # 额外的模型参数配置
-        extra_body={
-            "penalty_score": 1,      # 重复惩罚分数，控制内容重复度
-            "enable_thinking": True  # 启用思考模式，提高分析质量
-        },
-        
-        # 模型生成参数
-        max_completion_tokens=12000,  # 最大输出token数，确保详细分析
+        # 注意：删除了百度特有的 extra_body 参数，智谱不支持
+        # 模型生成参数调整
+        max_tokens=4000,              # 智谱的最大输出限制，设置为4000比较稳妥
         temperature=0.2,              # 温度参数，低温度保证输出稳定性
         top_p=0.8,                    # 核采样参数
         frequency_penalty=0,          # 频率惩罚，避免重复内容
@@ -125,25 +122,16 @@ def extract_info(content):
     # 处理流式输出
     mycontent = ""
     for chunk in chat_completion:
-        # 检查是否有有效的选择结果
         if not chunk.choices or len(chunk.choices) == 0:
             continue
             
         choice = chunk.choices[0]
         
-        # 处理AI思考过程内容（如果启用思考模式）
-        if hasattr(choice.delta, "reasoning_content") and choice.delta.reasoning_content:
-            # 实时显示AI的思考过程
-            print(choice.delta.reasoning_content, end="", flush=True)
-            
-        # 处理实际的分析内容
-        elif hasattr(choice.delta, "content") and choice.delta.content:
-            # 实时显示分析结果
+        # 智谱 glm-4-flash 默认直接返回 content
+        if hasattr(choice.delta, "content") and choice.delta.content:
             print(choice.delta.content, end="", flush=True)
-            # 累积完整内容用于返回
             mycontent = mycontent + choice.delta.content
             
-    # 返回完整的分析结果
     return mycontent
 
 
