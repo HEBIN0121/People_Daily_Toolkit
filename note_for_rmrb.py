@@ -30,29 +30,31 @@ def extract_info(content):
         base_url="https://open.bigmodel.cn/api/paas/v4/",
     )
 
-    # 创建聊天完成请求
+    # 创建聊天完成请求 (已优化提示词和参数，防止复读)
     chat_completion = client.chat.completions.create(
         model="glm-4-flash",
         messages=[
             {
                 "role": "system",
                 "content": (
-                    "该内容是报纸pdf识别的，内容连续性可能有问题，请你理顺后，"
-                    "然后详尽完成下列任务，要详细，尽可能多："
-                    "1.报纸中出现的重大事件；"
-                    "2.评论员文章；"
-                    "3.金句、典故、古语；"
-                    "4.优秀词组、新词。"
+                    "你是一个严谨的新闻编辑。请阅读以下报纸内容（可能存在OCR识别错误，请自行理顺）。\n"
+                    "请直接列出以下四个维度的内容，要求**精炼、准确、不要废话、绝对不要重复句子**：\n"
+                    "1. 重大事件：只列事件名称和核心要点。\n"
+                    "2. 评论员文章：列出标题和主要论点。\n"
+                    "3. 金句、典故、古语：摘录原话，并注明出处。\n"
+                    "4. 优秀词组、新词：列出词汇即可。\n"
+                    "注意：如果发现内容重复，请直接跳过。"
                 ),
             },
-            {"role": "user", "content": content},
+            # 核心技巧：截取前20000字发给AI，防止上下文过长导致模型死机循环
+            {"role": "user", "content": content[:20000]},
         ],
         stream=True,
-        max_tokens=4000,              
-        temperature=0.2,              
+        max_tokens=2000,              # 限制输出长度，防止没完没了
+        temperature=0.3,              # 稍微调高温度，打破死循环
         top_p=0.8,                    
-        frequency_penalty=0,          
-        presence_penalty=0            
+        frequency_penalty=1.0,        # 关键：开启高频率惩罚，强制不准说重复的话
+        presence_penalty=0.5          # 关键：鼓励说新话题
     )
 
     # 处理流式输出
@@ -71,7 +73,7 @@ def extract_info(content):
 
 def main():
     """
-    主函数 - 程序执行入口 (最终修正版)
+    主函数 - 程序执行入口
     """
     try:
         # 直接读取合并后的单一 PDF 文件 
