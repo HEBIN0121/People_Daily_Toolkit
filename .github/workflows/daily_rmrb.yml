@@ -1,0 +1,42 @@
+name: Daily People's Daily Scraper
+
+on:
+  schedule:
+    # 每天 UTC 时间 23:00 运行 (北京时间早上7:00)
+    - cron: '0 23 * * *'
+  workflow_dispatch: # 允许你手动点击运行测试
+
+permissions:
+  contents: write # 允许 Action 向仓库写入文件
+
+jobs:
+  scrape-and-analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run PDF downloader
+        run: python rmrb_down.py
+
+      - name: Run AI analysis with Zhipu GLM
+        env:
+          # 从 GitHub 仓库的 Secrets 中读取你的智谱 API Key
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: python note_for_rmrb.py
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Auto update daily People's Daily data $(date +'%Y-%m-%d')" || exit 0
+          git push
