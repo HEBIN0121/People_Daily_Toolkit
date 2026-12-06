@@ -24,6 +24,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # 👇 新增了这一步，提前建好缺失的文件夹
+      - name: Create necessary directories
+        run: mkdir -p storage/downloads/rmrb
+
       - name: Run PDF downloader
         run: python rmrb_down.py
 
